@@ -39,6 +39,28 @@ def test_top_n(tmp_path):
     assert "a" in data_lines[0]
 
 
+def test_rejects_non_positive_top(tmp_path):
+    f = tmp_path / "data.txt"
+    f.write_text("a\nb\n")
+    with pytest.raises(SystemExit) as exc:
+        main(["--top", "0", str(f)])
+    assert exc.value.code == 2
+
+
+def test_rejects_negative_field(tmp_path):
+    f = tmp_path / "data.txt"
+    f.write_text("a b\n")
+    with pytest.raises(SystemExit) as exc:
+        main(["--field", "-1", "--delimiter", " ", str(f)])
+    assert exc.value.code == 2
+
+
+def test_invalid_regex_returns_usage_error(tmp_path, capsys):
+    rc, _ = run_with_file(tmp_path, "a\n", ["--include", "["])
+    assert rc == 2
+    assert "unterminated character set" in capsys.readouterr().err
+
+
 def test_bottom_n(tmp_path):
     rc, out = run_with_file(tmp_path, "a\nb\na\nc\na\nb\n", ["--bottom", "1", "--no-bar", "--no-color"])
     assert rc == 0

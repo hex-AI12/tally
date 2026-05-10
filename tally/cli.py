@@ -2,12 +2,39 @@
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from typing import TextIO
 
 from . import __version__
 from .counter import TallyConfig, compute_numeric_stats, count_lines
 from .formatter import format_csv, format_json, format_numeric_stats, format_table
+
+
+def positive_int(value: str) -> int:
+    try:
+        parsed = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"invalid integer value: {value}") from exc
+    if parsed <= 0:
+        raise argparse.ArgumentTypeError("must be greater than 0")
+    return parsed
+
+
+def non_negative_int(value: str) -> int:
+    try:
+        parsed = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"invalid integer value: {value}") from exc
+    if parsed < 0:
+        raise argparse.ArgumentTypeError("must be 0 or greater")
+    return parsed
+
+
+def non_empty_string(value: str) -> str:
+    if value == "":
+        raise argparse.ArgumentTypeError("must not be empty")
+    return value
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -41,13 +68,14 @@ examples:
     # Field selection
     p.add_argument(
         "--field", "-f",
-        type=int,
+        type=non_negative_int,
         default=None,
         metavar="N",
         help="Extract field N (0-indexed) instead of whole line",
     )
     p.add_argument(
         "--delimiter", "-d",
+        type=non_empty_string,
         default="\t",
         metavar="DELIM",
         help="Field delimiter (default: tab)",
@@ -81,14 +109,14 @@ examples:
     output_group = p.add_mutually_exclusive_group()
     output_group.add_argument(
         "--top", "-n",
-        type=int,
+        type=positive_int,
         metavar="N",
         default=None,
         help="Show only the top N most frequent values",
     )
     output_group.add_argument(
         "--bottom",
-        type=int,
+        type=positive_int,
         metavar="N",
         default=None,
         help="Show only the bottom N least frequent values",
@@ -154,6 +182,9 @@ def main(argv: list[str] | None = None, out: TextIO | None = None) -> int:
         result = count_lines(source, config)
     except KeyboardInterrupt:
         return 130
+    except (ValueError, re.error) as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 2
 
     if result.total_counted == 0:
         print("(no data to tally)", file=sys.stderr)
